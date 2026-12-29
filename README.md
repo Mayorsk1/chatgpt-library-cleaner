@@ -1,140 +1,56 @@
-# Vault Clean for ChatGPT
+# Vault Clean for ChatGPT (Space & Library Fork)
 
-> **Vault Clean** is a high-performance, modular, and security-hardened Chrome Extension (Manifest V3) designed to clean and manage ChatGPT Library items safely, reliably, and efficiently.
+Chrome Extension (Manifest V3) for bulk cleaning files in **ChatGPT Space** (`https://chatgpt.com/space`) and legacy **ChatGPT Library** (`https://chatgpt.com/library`).
 
----
-
-## 📖 Overview
-
-Vault Clean replaces fragile browser automation prototypes with a modern, production-grade architecture. Built from the ground up by applying senior software engineering practices, Vault Clean provides a resilient floating interface directly on the ChatGPT Library page (`https://chatgpt.com/library`).
-
-It captures authentic request headers in volatile memory without ever saving sensitive auth tokens to disk, dynamically throttles API requests with exponential backoff, and executes library operations securely inside a host-isolated Shadow DOM.
+Forked from [cycerzzz/chatgpt-library-cleaner](https://github.com/cycerzzz/chatgpt-library-cleaner) (MIT License) with stability, security, localization, and ChatGPT Space fixes.
 
 ---
 
-## ✨ Features
+## What Changed in This Fork (v1.0.1)
 
-- **🛡️ Secure Token Interception**: Authenticates cross-world communication (`MAIN` execution world ↔ `ISOLATED` content script) using cryptographic single-use session tokens (`crypto.randomUUID()`).
-- **⚡ High-Performance REST Engine**: Executes direct asynchronous batch operations with adaptive rate limiting to prevent `HTTP 429` blocks, with zero UI thread blocking.
-- **🎨 Isolated Shadow DOM Overlay**: Renders a dark/light responsive interface hosted entirely inside a closed Shadow DOM (`attachShadow({ mode: 'closed' })`), rendering it completely immune to host CSS overrides and malicious DOM scraping. Anchored intuitively to the bottom-right of the screen for non-intrusive access.
-- **🔄 SPA Route Aware Lifecycle**: Automatically detects Single Page Application (SPA) route changes across execution worlds, cleanly mounting/unmounting UI elements and aborting pending background operations without memory leaks.
-- **⏸️ Native AbortController Cancellation**: Allows immediate, clean user-triggered pauses or cancellations of all active network operations without leaving orphan requests in flight.
-- **📈 Cumulative Deletion Metrics**: Persists total cleaning statistics across browser restarts using `chrome.storage.local`.
-- **🪵 Structured Execution Log**: Real-time scrolling log viewer providing granular operational feedback (DEBUG, INFO, WARN, ERROR).
-
----
-
-## 🏗️ Architecture
-
-Vault Clean is architected with strict adherence to the **Single Responsibility Principle (SRP)**, **High Cohesion**, and **Low Coupling**.
-
-### Native ES Module Implementation (Manifest V3)
-
-Vault Clean utilizes **Native ES Modules** without the need for complex external bundlers (Webpack/Rollup). To comply with Chrome Manifest V3 statically declared content script limitations, the extension utilizes dynamic classic script loaders (`main-loader.js`, `isolated-loader.js`) that securely `import()` the modular application tree via `web_accessible_resources`.
-
-### Folder Structure
-
-```
-vault-clean/
-├── manifest.json                 # Extension manifest (MV3) with web_accessible_resources
-├── README.md                     # Comprehensive documentation
-├── LICENSE                       # License information
-│
-├── assets/
-│   └── icons/                    # Extension action icons
-│       ├── icon-16.png
-│       ├── icon-48.png
-│       └── icon-128.png
-│
-├── css/
-│   ├── components.css            # Modular UI component styles
-│   └── vault-clean.css           # Design tokens, variables & layout reset
-│
-├── src/
-│   ├── config/                   # Constants, timings, selectors, flags
-│   ├── core/                     # State store, pub/sub event bus, messaging schemas, secure bridge
-│   ├── services/                 # REST client, rate limiters, storage abstractions, task queues
-│   ├── observers/                # SPA Route interceptors & DOM mutation observers
-│   ├── ui/                       # Shadow DOM components, modal dialogs, status cards
-│   └── utils/                    # XSS-proof DOM builders, crypto nonces, async delays
-│
-└── entrypoints/
-    ├── isolated-loader.js        # MV3 dynamic ES module loader for the isolated world
-    ├── main-hook.js              # MAIN world network request interceptor & SPA route hook
-    └── isolated-content.js       # ISOLATED world application bootstrapper
-```
+- **ChatGPT Space support**: mounts and operates on `/space`, `/space/*`, `/library`, and `/gpts/library` (both overlay panel and popup dashboard).
+- **Direct API deletion with DOM fallback**: queries `/backend-api/files/library/nodes` with cursor/offset pagination and soft-deletes via `DELETE /backend-api/files/library/files/{id}` after verifying the first request; falls back to DOM scanning and UI calibration if endpoints differ.
+- **Instant session auth**: hydrates the Bearer token from `https://chatgpt.com/api/auth/session` in memory when intercepted headers have not arrived yet, and buffers headers captured from `fetch(Request)` and `XHR` before the bridge handshake completes.
+- **Volatile credential handling**: removes persistence of the captured `Authorization` header to `chrome.storage.local`; calibrated replay templates live only in tab-scoped `sessionStorage` with `authorization` stripped.
+- **Fixed `document_start` crash & click-blocking overlay**: defers Shadow DOM mounting and `MutationObserver` until `document.body` exists, and converts camelCase style keys (`pointerEvents`, `zIndex`, etc.) to kebab-case for `CSSStyleDeclaration.setProperty`.
+- **Fixed auto-resume and retry bounds**: persists per-tab auto-resume and no-progress counters in `sessionStorage` across reload cycles, throttles deletion workers via `rateLimiter` (`MAX_CONCURRENT_DELETIONS = 5`), and updates batch progress and last-cleanup timestamps.
+- **Localized UI support**: matches both English and Russian ChatGPT UI buttons (`All` / `Все`, `Delete` / `Удалить`, dialog confirmation buttons).
+- **Built-in diagnostics (`Diag`)**: inspects read-only API probe statuses, DOM selectors, and observed `/backend-api/` paths without exposing tokens, copying JSON to the clipboard.
+- **Zero third-party network calls**: removes the external Google Fonts `@import` from `popup/popup.html` and replaces `innerHTML` with `textContent` in `popup/popup.js`.
 
 ---
 
-## 🚀 Installation & Setup
+## Installation (Chrome / Chromium)
 
-No external build tools or transpilers are strictly required—Vault Clean uses native ES Modules supported out-of-the-box by modern Chromium browsers.
+No build step is required; the extension runs on native ES Modules (Manifest V3).
 
-1. **Clone or Download** this repository to your local machine.
-2. Open Google Chrome and navigate to `chrome://extensions/`.
-3. Enable **Developer mode** using the toggle in the upper-right corner.
-4. Click **Load unpacked**.
-5. Select the `chatgpt-library-cleaner` project directory.
-6. Open your browser and navigate to `https://chatgpt.com/library`.
+1. Clone or download this repository and extract it to a local folder.
+2. Open `chrome://extensions/` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the folder containing `manifest.json`.
+4. Open `https://chatgpt.com/space` (or `https://chatgpt.com/library`).
+5. Use the **Vault Clean** panel in the bottom-right corner: click **Start Clean** and type `DELETE ALL` to confirm.
+
+Note: soft-deleted files may move to ChatGPT's Trash / Recently Deleted until emptied or purged by OpenAI.
 
 ---
 
-## 🔒 Permissions & Security Model
+## Permissions
 
-Vault Clean adheres strictly to the **Principle of Least Privilege**.
-
-### Required Permissions
-
-| Permission | Purpose |
+| Permission / Host | Purpose |
 | :--- | :--- |
-| `storage` | Used exclusively to save and retrieve the cumulative total number of cleaned items across browser sessions. |
-
-### Host Permissions
-
-| Host Match | Purpose |
-| :--- | :--- |
-| `https://chatgpt.com/*` | Required to inject content scripts into the ChatGPT library interface and intercept authorization headers locally. |
-
-### Security Guarantees
-- **No Background Service Worker**: Operates strictly within active tab content script contexts to prevent persistent memory overhead.
-- **Volatile Credential Handling**: Authorization headers captured from network traffic are stored in volatile JavaScript memory (`MemoryStore`) with a Time-To-Live (TTL) expiration. They are **never** written to disk or extension storage.
-- **XSS Immunity**: UI elements are constructed programmatically using safe DOM APIs (`document.createElement`, `textContent`). The use of `innerHTML` is strictly forbidden.
-- **Message Integrity**: Inter-world messages are validated against origin checks and single-use UUID signature tokens.
+| `storage` | Persists cumulative deleted item count, theme preference, and last cleanup timestamp in `chrome.storage.local`. |
+| `tabs` | Lets the popup check whether the active tab is on `chatgpt.com/space` or `/library`, query content script status, and open the Space page. |
+| `https://chatgpt.com/*` | Injects the content script and reads/sends same-origin requests strictly on `https://chatgpt.com`. |
 
 ---
 
-## ⚙️ Configuration & Customization
+## Troubleshooting
 
-All operational parameters are centralized within `src/config/`:
-
-- **`timings.js`**: Adjust request concurrency, delay ranges, max retries, and exponential backoff multipliers.
-- **`selectors.js`**: Update DOM selectors if ChatGPT modifies its UI structure.
-- **`flags.js`**: Toggle verbose logging (`DEBUG` level) or switch execution strategies.
-- **`endpoints.js`**: Configure REST API template paths.
+- **Panel does not appear**: verify the tab URL is `https://chatgpt.com/space` or `https://chatgpt.com/library`, then reload the extension in `chrome://extensions/` and refresh the tab (`F5`).
+- **OpenAI changed Space endpoints or selectors**: click **Diag** in the floating panel to copy a sanitized diagnostic JSON report (without auth tokens) to your clipboard.
 
 ---
 
-## 🛠️ Development & Debugging Guide
+## License
 
-### Enabling Debug Logs
-To enable detailed diagnostic logs in the browser console or the floating UI log viewer:
-1. Open `src/config/flags.js`.
-2. Set `DEBUG_MODE: true` and `LOG_LEVEL: 'DEBUG'`.
-3. Reload the extension at `chrome://extensions/`.
-
----
-
-## ❓ Troubleshooting
-
-| Issue | Cause | Solution |
-| :--- | :--- | :--- |
-| Overlay panel does not appear | Path does not match `/library`. | Ensure you are on `https://chatgpt.com/library`. The extension unmounts automatically on non-library routes. |
-| Status indicates "Waiting for Token..." | Network credentials haven't been captured yet or have expired. | Perform a single manual file click or refresh the page to let `main-hook.js` intercept fresh headers. |
-| Rate-limit warnings in log | API request limit reached. | The extension automatically triggers adaptive exponential backoff. Sit back and allow it to resume naturally. |
-| Syntax Error: import statement | Missing loaders in Manifest. | Ensure you are using the modern MV3 dynamic loaders in `manifest.json`. Do not point the manifest directly to ES modules. |
-
----
-
-## 📄 License
-
-Distributed under the MIT License. See `LICENSE` for details.
+MIT License (upstream: [cycerzzz/chatgpt-library-cleaner](https://github.com/cycerzzz/chatgpt-library-cleaner)).
